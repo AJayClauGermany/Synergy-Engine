@@ -36,6 +36,7 @@ are yours and which commands do the rest.
 ## 1. Local development
 
 Install [Bun](https://bun.sh). The version the project is tested with is in `.bun-version`.
+Without Bun, `npm install` or `pnpm install` works too: [parallel-work.md](parallel-work.md).
 
 ```bash
 bun install

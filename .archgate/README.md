@@ -12,7 +12,7 @@ passes without it. It adds to the other checks and replaces none of them:
 | Check | Sees | Example |
 |-------|------|---------|
 | `bun run typecheck` | Types | `Update()` instead of `update()` |
-| `bun run lint` (oxlint, `tools/lint/synergy.ts`) | One file's syntax | `velocity == Vector3.zero` |
+| `bun run lint` (`bun lint`, `tools/lint/synergy.ts`) | One file's syntax | `velocity == Vector3.zero` |
 | `bun run lint:project` (fallow) | The import graph | an import cycle, an unused export |
 | `bun run docs:check` | The guides against the code | a sample that no longer compiles |
 | `bun run adrs` (archgate) | Facts that span files, each tied to a written decision | `loadScene('Skirmsh')` when only `'Skirmish'` is registered |

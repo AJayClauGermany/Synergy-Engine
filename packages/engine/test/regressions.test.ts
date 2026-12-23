@@ -158,7 +158,7 @@ describe('scene loading', () => {
     SceneManager.register('Fine', () => {
       new GameObject('Ok');
     });
-    expect(SceneManager.loadScene('Broken', LoadSceneMode.Additive)).rejects.toThrow(/bad scene/);
+    await expect(SceneManager.loadScene('Broken', LoadSceneMode.Additive)).rejects.toThrow(/bad scene/);
     await SceneManager.loadScene('Fine', LoadSceneMode.Additive);
     expect(GameObject.find('Ok')).not.toBeNull();
   });

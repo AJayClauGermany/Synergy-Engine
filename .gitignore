@@ -1,4 +1,7 @@
 node_modules/
+# bun.lock is the lockfile. npm and pnpm write these when they install (docs/parallel-work.md).
+package-lock.json
+pnpm-lock.yaml
 dist/
 .env
 .env.*

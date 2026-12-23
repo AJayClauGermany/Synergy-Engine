@@ -24,6 +24,7 @@ each failure with a "What to do", one line per check, and `PASSED` or `FAILED`.
 ```bash
 bun run fix     # apply what a tool can fix (lint fixes, formatting), then run the checks
 bun run check   # the checks only; `bun run check lint types` runs the ones you name
+bun run check --changed   # while you work: only the tests that import what you changed
 ```
 
 Only a run of all of them ends with `PASSED`. A run of some ends with `OK so far` and
@@ -141,6 +142,9 @@ Use that to find where to click instead of guessing pixel positions.
 
 ## Gotchas
 
+- **`Waiting for memory` is not a hang.** Other worktrees on the machine are being checked,
+  and yours starts by itself (`bun run queue` shows the queue). Give the command a few
+  minutes instead of starting it again; `docs/parallel-work.md` explains the budget.
 - **`OK so far` is not `PASSED`.** `bun run check lint types` skips the tests and the
   rest. Run `bun run check` with no names before calling anything done.
 - **`NOT RUN` on the test line.** A test that was skipped or left as a todo checked

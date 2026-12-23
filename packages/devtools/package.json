@@ -8,12 +8,12 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@synergy/engine": "workspace:*"
+    "@synergy/engine": "*"
   },
   "peerDependencies": {
     "preact": "^11.2.0"
   },
   "devDependencies": {
-    "preact": "^11.2.0"
+    "preact": "^11.3.0"
   }
 }

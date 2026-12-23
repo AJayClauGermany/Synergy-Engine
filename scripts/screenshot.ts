@@ -36,6 +36,7 @@
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { createDevToolsServer } from './devserver';
+import { queueThisProcess } from './queue';
 
 type Action =
   | { kind: 'click'; x: number; y: number }
@@ -170,6 +171,9 @@ try {
   console.error('Playwright is not installed. Run: bun add -d playwright && bunx playwright install chromium');
   process.exit(2);
 }
+
+// Chromium is the largest thing this project runs: one screenshot at a time on a small machine.
+await queueThisProcess('screenshot', 600);
 
 // Serve a fresh production build unless pointed at a running server.
 let server: ReturnType<typeof Bun.serve> | null = null;

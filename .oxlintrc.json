@@ -1,8 +1,8 @@
-// Per-file lint (`bun run lint`). Rules are errors or off: a warning nobody must fix is
-// noise to whoever reads the output. docs/checks.md explains the choices; the checks
+// Per-file lint (`bun run lint`). The format is oxlint's, which `bun lint` reads; oxlint
+// itself is not installed. Rules are errors or off: a warning nobody must fix is noise to
+// whoever reads the output. docs/checks.md explains the choices; the checks
 // that need every file at once are in .fallowrc.jsonc.
 {
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "unicorn", "oxc", "import", "react", "promise"],
   // The project's own rules, for the mistakes a Unity port makes.
   "jsPlugins": ["./tools/lint/synergy.ts"],

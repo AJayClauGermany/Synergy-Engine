@@ -10,8 +10,8 @@
     "./testing": "./src/testing.ts"
   },
   "dependencies": {
-    "@synergy/engine": "workspace:*",
-    "@synergy/net": "workspace:*"
+    "@synergy/engine": "*",
+    "@synergy/net": "*"
   },
   "peerDependencies": {
     "convex": "^1.49.0",
@@ -22,7 +22,7 @@
     "peerjs": { "optional": true }
   },
   "devDependencies": {
-    "convex": "^1.49.0",
+    "convex": "^1.52.0",
     "peerjs": "^1.5.5"
   }
 }

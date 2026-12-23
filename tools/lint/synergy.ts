@@ -2,7 +2,7 @@
  * Lint rules for the mistakes a Unity port makes: code that is valid TypeScript, passes
  * the type-checker, and then does something other than the C# it came from.
  *
- * Loaded by oxlint (`jsPlugins` in `.oxlintrc.json`) and written against ESLint's rule
+ * Loaded by `bun lint` (`jsPlugins` in `.oxlintrc.json`) and written against ESLint's rule
  * API, so each rule sees one file's syntax tree and nothing else: no types, no other
  * files. Every rule is therefore narrow on purpose. It reports what it can be sure of
  * from the text alone and stays silent otherwise, because a false alarm costs more here
@@ -11,16 +11,16 @@
  * `docs/checks.md` lists the rules with examples. `synergy.test.ts` runs each one.
  * This file must stay free of imports that run code: the linter loads it for every run.
  */
-import type { RuleTester } from 'oxlint/plugins-dev';
+import type { Class as ClassNode, MethodDefinition as MethodNode, Node, VisitorObject } from 'oxc-parser';
 
-type AnyRule = Parameters<RuleTester['run']>[1];
-/** A rule, as oxlint and ESLint define one. */
-export type Rule = Extract<AnyRule, { create: (context: never) => unknown }>;
-type Visitor = ReturnType<Rule['create']>;
-type NodeOf<Kind extends string> = Parameters<NonNullable<Visitor[Kind]>>[0];
-type Node = NodeOf<string>;
-type ClassNode = NodeOf<'ClassDeclaration'>;
-type MethodNode = NodeOf<'MethodDefinition'>;
+/** A rule, as ESLint and oxlint define one: the part of their API these rules use. */
+export interface Rule {
+  meta: { type: 'problem' | 'suggestion'; messages: Record<string, string> };
+  create(context: {
+    filename: string;
+    report(problem: { node: Node; messageId: string; data?: Record<string, string> }): void;
+  }): VisitorObject;
+}
 
 /** Engine types that are structs in Unity and immutable objects here. */
 const VALUE_TYPES = new Set(['Vector2', 'Vector3', 'Vector2Int', 'Vector3Int', 'Quaternion', 'Color']);
@@ -142,12 +142,12 @@ function siteOf(node: Node): { parent: Node | null; child: Node } {
     child = parent;
     parent = parent.parent;
   }
-  return { parent, child };
+  return { parent: parent ?? null, child };
 }
 
 /** The class a node sits in, or null at module level. */
 function enclosingClass(node: Node): ClassNode | null {
-  for (let current: Node | null = node.parent; current; current = current.parent) {
+  for (let current = node.parent; current; current = current.parent) {
     if (current.type === 'ClassDeclaration' || current.type === 'ClassExpression') return current;
     if (current.type === 'Program') return null;
   }
@@ -505,7 +505,7 @@ const behaviourFileName: Rule = {
       ClassDeclaration(node) {
         if (!node.id || !isBehaviour(node, scriptsInFile)) return;
         scriptsInFile.add(node.id.name);
-        const holder = node.parent.type;
+        const holder = node.parent?.type;
         if (holder === 'ExportNamedDeclaration' || holder === 'ExportDefaultDeclaration') exported.push(node);
       },
       'Program:exit'() {

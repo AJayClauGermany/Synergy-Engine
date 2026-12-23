@@ -144,6 +144,9 @@ jobs:
       - run: bun run build
 ```
 
+The template's CI workflow has a second job, `without-bun`, which runs the checks through
+npm and pnpm. Change it the same way, or leave it out if every machine you use has Bun.
+
 The Preview workflow takes the same `paths` filter. Its first job (`configured`) checks
 out nothing, and a step whose working directory does not exist fails, so put `defaults`
 on the two jobs that check out (`deploy` and `cleanup`) rather than on the whole

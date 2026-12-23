@@ -11,7 +11,7 @@ import { ENGINE_MEMBERS, MESSAGES, NOT_SENT, rules } from './synergy';
 
 // Each rule runs on small snippets: code it must accept, and code it must report. The
 // snippets go through the real linter (one run for all of them), so this also proves
-// that oxlint loads the plugin under Bun.
+// that `bun lint` loads the plugin.
 
 type RuleName = keyof typeof rules;
 
@@ -429,8 +429,7 @@ beforeAll(() => {
   };
   writeFileSync(path.join(workspace, 'oxlintrc.json'), JSON.stringify(config));
 
-  const oxlint = path.join(path.dirname(Bun.resolveSync('oxlint/package.json', import.meta.dir)), 'bin/oxlint');
-  const run = Bun.spawnSync([process.execPath, oxlint, '-c', 'oxlintrc.json', '-f', 'json', '.'], { cwd: workspace });
+  const run = Bun.spawnSync([process.execPath, 'lint', '-c', 'oxlintrc.json', '-f', 'json', '.'], { cwd: workspace });
   const output = JSON.parse(run.stdout.toString()) as {
     diagnostics: { code: string; message: string; filename: string; labels: { span: { offset: number } }[] }[];
   };

@@ -5,7 +5,7 @@
 
   // desktop/ has no type-check either (see docs/desktop.md); the Convex files are generated.
   "ignorePatterns": ["desktop/**", "convex/_generated/**"],
-  // Loaded by oxlint from .oxlintrc.json, which no import shows.
+  // Loaded by `bun lint` from .oxlintrc.json, which no import shows.
   "supportEntry": ["tools/lint/synergy.ts"],
   // The engine packages are libraries: their exports are the API a game uses, whether or
   // not the sample game happens to. Only game code is checked for unused exports.

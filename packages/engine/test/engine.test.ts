@@ -659,7 +659,7 @@ describe('Scenes', () => {
   });
 
   test('unknown scenes reject with the list of registered names', async () => {
-    expect(SceneManager.loadScene('Nope')).rejects.toThrow(/not registered/);
+    await expect(SceneManager.loadScene('Nope')).rejects.toThrow(/not registered/);
   });
 });
 
