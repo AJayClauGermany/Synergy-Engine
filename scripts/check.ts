@@ -3,15 +3,18 @@
  *
  *   bun run check              all checks
  *   bun run check lint types   only the named ones
+ *   bun run check --changed    all checks, but only the tests this branch's changes reach
  *   bun run fix                apply what can be fixed automatically, then run all checks
  *
  * The checks themselves are ordinary package.json scripts (`bun run lint`, `bun test`, ...)
  * and can be run on their own. This file adds what a person or an agent wants around
- * them: they run at once, each failure is shown with what to do about it, long output is
+ * them: they run at once, as far as memory allows (scripts/queue.ts), each failure is shown with what to do about it, long output is
  * cut to its first lines (the first error is the one to fix), and the last line says
  * whether the change is good. `docs/checks.md` describes each check.
  */
+import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { inQueue } from './queue';
 
 /** One check: a command that exits 0 when the code is fine. */
 export interface Step {
@@ -20,6 +23,8 @@ export interface Step {
   checks: string;
   /** The command, run from the repository root. `bun` is replaced by the running Bun. */
   command: string[];
+  /** The memory it needs, in MB, until it has been measured on this machine (scripts/queue.ts). */
+  memory: number;
   /** What to do when it fails. Shown under the failure. */
   hint: string;
   /** A few words about the result ("404 pass"), read from the command's output. */
@@ -67,6 +72,7 @@ export const STEPS: readonly Step[] = [
     name: 'install',
     checks: 'node_modules matches bun.lock',
     command: ['bun', 'install', '--frozen-lockfile'],
+    memory: 50,
     hint:
       'Run `bun install`. If that changes bun.lock, keep the change: package.json and the lockfile must agree.\n' +
       'Add a package with `bun add <name>` (or `bun add -d <name>`), not by editing package.json by hand.',
@@ -75,13 +81,15 @@ export const STEPS: readonly Step[] = [
     name: 'format',
     checks: 'code layout (bun fmt)',
     command: ['bun', 'run', '--silent', 'format:check'],
+    memory: 60,
     hint: 'Run `bun run fix`. It rewrites these files; formatting is never fixed by hand.',
     detail: (output) => output.match(/(\d+) files? needs? formatting/)?.[0] ?? '',
   },
   {
     name: 'lint',
-    checks: 'mistakes in one file (oxlint)',
+    checks: 'mistakes in one file (bun lint)',
     command: ['bun', 'run', '--silent', 'lint', '-f', 'agent'],
+    memory: 220,
     hint:
       'Run `bun run fix` for what can be fixed automatically, then fix the rest by hand, first one first.\n' +
       'Each line names its rule in brackets; docs/checks.md explains the synergy(...) rules with examples.\n' +
@@ -93,6 +101,7 @@ export const STEPS: readonly Step[] = [
     name: 'types',
     checks: 'types (bun check)',
     command: ['bun', 'run', '--silent', 'typecheck'],
+    memory: 130,
     hint:
       'Fix the first error first; later ones often follow from it.\n' +
       'UseCamelCase<"update"> in a message means a Unity-cased method: rename Update() to update().\n' +
@@ -104,6 +113,7 @@ export const STEPS: readonly Step[] = [
     name: 'test',
     checks: 'behaviour (bun test)',
     command: ['bun', 'test', '--only-failures'],
+    memory: 240,
     hint:
       'Run one file while you work on it: `bun test path/to/file.test.ts` (add `-t "name"` for one test).\n' +
       'Fix the code, or the test if what it expects is no longer right. Never skip or delete a test to pass.\n' +
@@ -127,6 +137,7 @@ export const STEPS: readonly Step[] = [
     name: 'docs',
     checks: 'the guides against the code (scripts/docs.ts)',
     command: ['bun', 'run', '--silent', 'docs:check'],
+    memory: 180,
     hint:
       'A guide and the code disagree, and people and agents copy the guide. Each line is file:line in a Markdown file.\n' +
       'If the code is right, correct the guide; if the guide says what the code should do, change the code.\n' +
@@ -138,6 +149,7 @@ export const STEPS: readonly Step[] = [
     name: 'project',
     checks: 'the files together (fallow)',
     command: ['bun', 'run', '--silent', 'lint:project'],
+    memory: 170,
     hint:
       'Unused file or export: import it where it belongs, write its test, or delete it.\n' +
       'Unlisted dependency: `bun add <name>` in the package that imports it, or stop importing it.\n' +
@@ -151,9 +163,9 @@ export const STEPS: readonly Step[] = [
 ];
 
 /** Commands that change files, run by `--fix` before the checks. Order matters: fixes can unformat. */
-const FIXERS: readonly { name: string; command: string[] }[] = [
-  { name: 'lint fixes', command: ['bun', 'run', '--silent', 'lint:fix', '-f', 'agent', '--quiet'] },
-  { name: 'format', command: ['bun', 'run', '--silent', 'format'] },
+const FIXERS: readonly Pick<Step, 'name' | 'command' | 'memory'>[] = [
+  { name: 'lint fixes', command: ['bun', 'run', '--silent', 'lint:fix', '-f', 'agent', '--quiet'], memory: 220 },
+  { name: 'format', command: ['bun', 'run', '--silent', 'format'], memory: 60 },
 ];
 
 /**
@@ -164,6 +176,8 @@ export const TIMEOUT_SECONDS = Number(process.env.CHECK_TIMEOUT_SECONDS) || 180;
 
 export interface Options {
   fix: boolean;
+  /** Run only the tests that the changes since the main branch reach. */
+  changed: boolean;
   help: boolean;
   /** Step names to run; empty means all. */
   only: string[];
@@ -172,10 +186,11 @@ export interface Options {
 }
 
 export function parseArgs(argv: readonly string[]): Options {
-  const options: Options = { fix: false, help: false, only: [], unknown: [] };
+  const options: Options = { fix: false, changed: false, help: false, only: [], unknown: [] };
   const names = new Set(STEPS.map((step) => step.name));
   for (const argument of argv) {
     if (argument === '--fix') options.fix = true;
+    else if (argument === '--changed') options.changed = true;
     else if (argument === '--help' || argument === '-h') options.help = true;
     else if (names.has(argument)) options.only.push(argument);
     else options.unknown.push(argument);
@@ -278,51 +293,90 @@ export function renderReport(results: readonly StepResult[], seconds: number, le
   return parts.join('\n');
 }
 
-async function run(command: readonly string[], cwd: string): Promise<{ code: number | 'timeout'; output: string }> {
-  // The tools print for whoever is watching. Here nobody is, so they are told to print
-  // plainly, and the same on every machine: no colour, no agent-specific formats.
-  const env: Record<string, string | undefined> = { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' };
-  for (const name of ['AGENT', 'CLAUDECODE', 'REPL_ID']) delete env[name];
+/**
+ * The Bun to run the checks with: this one. After `npm install` or `pnpm install` it is a
+ * file inside node_modules, and the `install` step, which lays node_modules out as
+ * bun.lock says, may have moved it.
+ */
+function bunPath(cwd: string): string {
+  return existsSync(process.execPath) ? process.execPath : path.join(cwd, 'node_modules/.bin/bun');
+}
 
-  const [program, ...rest] = command;
-  const child = Bun.spawn([program === 'bun' ? process.execPath : (program ?? ''), ...rest], {
-    cwd,
-    env,
-    stdin: 'ignore',
-    stdout: 'pipe',
-    stderr: 'pipe',
+/** Runs one command to its end. The time spent waiting for memory is not counted. */
+async function run(
+  { name, command, memory }: Pick<Step, 'name' | 'command' | 'memory'>,
+  cwd: string,
+): Promise<{ code: number | 'timeout'; output: string; seconds: number }> {
+  return inQueue(name, memory, async (queued, measure) => {
+    // The tools print for whoever is watching. Here nobody is, so they are told to print
+    // plainly, and the same on every machine: no colour, no agent-specific formats.
+    const env: Record<string, string | undefined> = {
+      ...queued,
+      NO_COLOR: '1',
+      FORCE_COLOR: '0',
+      // When this process is killed, what it started ends too, and its memory is free again.
+      BUN_FEATURE_FLAG_NO_ORPHANS: '1',
+    };
+    for (const name of ['AGENT', 'CLAUDECODE', 'REPL_ID']) delete env[name];
+
+    const started = performance.now();
+    const [program, ...rest] = command;
+    const child = Bun.spawn([program === 'bun' ? bunPath(cwd) : (program ?? ''), ...rest], {
+      cwd,
+      env,
+      stdin: 'ignore',
+      stdout: 'pipe',
+      stderr: 'pipe',
+    });
+    measure(child.pid);
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill(); // asks first, so a tool can stop what it started
+      setTimeout(() => child.kill('SIGKILL'), 2000).unref();
+    }, TIMEOUT_SECONDS * 1000);
+    const [stdout, stderr, code] = await Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+      child.exited,
+    ]);
+    clearTimeout(timer);
+    const output = [stdout, stderr]
+      .map((text) => text.replace(ANSI, '').trim())
+      .filter(Boolean)
+      .join('\n');
+    return { code: timedOut ? 'timeout' : code, output, seconds: (performance.now() - started) / 1000 };
   });
-  let timedOut = false;
-  const timer = setTimeout(() => {
-    timedOut = true;
-    child.kill(); // asks first, so a tool can stop what it started
-    setTimeout(() => child.kill('SIGKILL'), 2000).unref();
-  }, TIMEOUT_SECONDS * 1000);
-  const [stdout, stderr, code] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
-  clearTimeout(timer);
-  const output = [stdout, stderr]
-    .map((text) => text.replace(ANSI, '').trim())
-    .filter(Boolean)
-    .join('\n');
-  return { code: timedOut ? 'timeout' : code, output };
 }
 
 async function runStep(step: Step, cwd: string): Promise<StepResult> {
-  const started = performance.now();
-  const { code, output } = await run(step.command, cwd);
+  const { code, output, seconds } = await run(step, cwd);
   const status = code === 'timeout' ? 'timed out' : code === 0 ? 'passed' : 'failed';
-  return { step, status, seconds: (performance.now() - started) / 1000, output };
+  return { step, status, seconds, output };
 }
 
-const HELP = `Usage: bun run check [--fix] [${STEPS.map((step) => step.name).join('] [')}]
+/** The commit this branch left the main branch at, or '' when there is no main branch to compare with. */
+export function branchPoint(cwd: string): string {
+  for (const main of ['origin/HEAD', 'origin/main', 'main', 'origin/master', 'master']) {
+    const { exitCode, stdout } = Bun.spawnSync(['git', 'merge-base', 'HEAD', main], { cwd, stderr: 'ignore' });
+    if (exitCode === 0) return stdout.toString().trim();
+  }
+  return '';
+}
+
+/** The steps for `--changed`: the test step runs only the test files that import something changed since `base`. */
+export function onlyChangedTests(steps: readonly Step[], base: string): Step[] {
+  return steps.map((step) =>
+    step.name === 'test' ? { ...step, command: [...step.command, `--changed=${base}`, '--pass-with-no-tests'] } : step,
+  );
+}
+
+const HELP = `Usage: bun run check [--fix] [--changed] [${STEPS.map((step) => step.name).join('] [')}]
 
 Runs every automatic check and ends with PASSED or FAILED (exit code 0 or 1).
 Name one or more checks to run only those; that run ends with "OK so far", not PASSED. --fix (or \`bun run fix\`) first applies
-what can be fixed automatically: lint fixes, then formatting.
+what can be fixed automatically: lint fixes, then formatting. --changed runs only the tests that
+import something this branch changed: quicker while you work, and never the last word.
 
 ${STEPS.map((step) => `  ${step.name.padEnd(8)} ${step.checks}`).join('\n')}
 
@@ -341,7 +395,11 @@ async function main(): Promise<number> {
 
   const cwd = path.resolve(import.meta.dir, '..');
   const started = performance.now();
-  const steps = options.only.length > 0 ? STEPS.filter((step) => options.only.includes(step.name)) : [...STEPS];
+  const base = options.changed ? branchPoint(cwd) : '';
+  if (options.changed && !base) console.error('--changed: no main branch to compare with, so every test runs.');
+  const steps = (base ? onlyChangedTests(STEPS, base) : STEPS).filter(
+    (step) => options.only.length === 0 || options.only.includes(step.name),
+  );
 
   // Without the packages nothing else can run, and their errors would bury this one.
   const install = steps.find((step) => step.name === 'install');
@@ -352,7 +410,7 @@ async function main(): Promise<number> {
 
   if (options.fix && !blocked) {
     for (const fixer of FIXERS) {
-      const { output } = await run(fixer.command, cwd);
+      const { output } = await run(fixer, cwd);
       // The formatter names the files it rewrote; the linter's leftovers come back in the check below.
       const rewritten = output.split('\n').filter((line) => line && !/^(Formatted|All) /.test(line));
       if (fixer.name === 'format' && rewritten.length > 0) console.log(`Formatted:\n${indent(rewritten.join('\n'))}\n`);
@@ -365,7 +423,8 @@ async function main(): Promise<number> {
     results.push(...(await Promise.all(rest.map((step) => runStep(step, cwd)))));
   }
 
-  const left = STEPS.filter((step) => !steps.includes(step)).map((step) => step.name);
+  const left = STEPS.map((step) => step.name).filter((name) => !steps.some((step) => step.name === name));
+  if (base && !left.includes('test')) left.push('the tests this change does not reach');
   console.log(renderReport(results, (performance.now() - started) / 1000, left));
   return results.every((result) => result.status === 'passed') ? 0 : 1;
 }

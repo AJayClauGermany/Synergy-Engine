@@ -1,0 +1,18 @@
+# For `pnpm install` on a machine without Bun (docs/parallel-work.md). Bun and npm read the
+# workspaces from package.json, pnpm only from here: keep the two lists the same.
+packages:
+  - packages/*
+  - game
+# The packages depend on each other as "*", the one spelling all three tools understand.
+linkWorkspacePackages: true
+# Bun's own install script puts its program in place; the others are not needed. pnpm 10
+# reads the first form, later versions the second. (npm 12: `allowScripts` in package.json.)
+onlyBuiltDependencies:
+  - bun
+allowBuilds:
+  bun: true
+  esbuild: false
+  workerd: false
+# The exact versions come from bun.lock (`bun run check` installs them), so pnpm must not
+# put its own back before each script.
+verifyDepsBeforeRun: false

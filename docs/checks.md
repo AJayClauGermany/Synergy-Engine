@@ -29,7 +29,7 @@ runs the same checks. So the working loop, for a person or an agent, is:
 A failing run looks like this:
 
 ```
----- lint FAILED: mistakes in one file (oxlint) ----
+---- lint FAILED: mistakes in one file (bun lint) ----
   game/src/behaviours/Patroller.ts:16:9: error synergy(no-identity-compare): `==` compares two
   Vector3 objects by identity, not by their numbers, so this is false for two equal values ...
   What to do:
@@ -46,6 +46,10 @@ ok      project   1.0s
 FAILED: lint. Fix what is listed above, top first, then run `bun run check` again.
 ```
 
+`bun run check --changed` runs only the tests that import something your branch changed, and
+checks in other worktrees on the same machine take turns with yours instead of competing for
+memory: [parallel-work.md](parallel-work.md) covers both.
+
 Long output is cut to its first lines (60, or 100 for tests); the command named in the
 cut line shows all of it. `bun run check lint types` runs only the checks you name, and ends with
 `OK so far` and the checks it left out: only a run of all of them says `PASSED`. A test
@@ -57,14 +61,15 @@ that was skipped or left as a todo is counted on the `test` line as `NOT RUN`.
 |-------|------|-------|---------|
 | `install` | `bun install --frozen-lockfile` | | `node_modules` or `bun.lock` out of step with `package.json` |
 | `format` | `bun fmt` (built into Bun) | `bun run format:check` | Layout. Never fixed by hand: `bun run fix` |
-| `lint` | [oxlint](https://oxc.rs), type-aware, plus `tools/lint/synergy.ts` | `bun run lint` | Mistakes visible in one file, including the Unity habits below |
+| `lint` | `bun lint` (built into Bun), type-aware, plus `tools/lint/synergy.ts` | `bun run lint` | Mistakes visible in one file, including the Unity habits below |
 | `types` | `bun check` (built into Bun; TypeScript 7's checker) | `bun run typecheck` | Type errors, Unity-cased messages (`Update`), operators on vectors |
 | `test` | `bun test` | `bun test` | Behaviour: rules, scenes run headless, simulated networks |
 | `docs` | `scripts/docs.ts` | `bun run docs:check` | Guides that have drifted from the code: a sample that no longer compiles, a member, script or file that is not there, a skill out of shape |
 | `project` | [fallow](https://fallow.tools) | `bun run lint:project` | What only shows across files: unused files and exports, undeclared packages, import cycles, layering |
 
-All of it runs on Bun alone; Node is not needed. Settings live in `bunfig.toml` (`[fmt]`,
-`[test]`), `.oxlintrc.json` and `.fallowrc.jsonc`. To lint or test one file while working
+All of it runs on Bun alone; Node is not needed. (On a machine that has only Node, npm or
+pnpm installs Bun: [parallel-work.md](parallel-work.md).) Settings live in `bunfig.toml` (`[fmt]`,
+`[test]`), `.oxlintrc.json` (oxlint's format, which `bun lint` reads) and `.fallowrc.jsonc`. To lint or test one file while working
 on it: `bun run lint game/src/behaviours/Unit.ts`, `bun test game/test/unit.test.ts`.
 
 ## Rules for Unity habits
@@ -263,9 +268,8 @@ When a port trips over something a rule could have caught, add the rule:
    through the real linter.
 3. Turn it on in `.oxlintrc.json` and add a row to the table above.
 
-If it needs types, look for an existing oxlint rule first. `bun --bun oxlint --rules -f json > rules.json`
-lists them (write it to a file: piped, the output is cut short); `type_aware` marks the
-ones that read types.
+If it needs types, look for an existing rule first: `bunx bun lint --rules` lists them, and
+`bunx bun lint --explain <rule>` says what one does and whether it needs types.
 
 ## Other tools
 
@@ -305,14 +309,16 @@ to run them and how to add one are in `.archgate/README.md`.
 
 `bun run check` prints the tools' own words, so a search for the rule name in brackets
 (`synergy(no-value-keys)`, `typescript(no-floating-promises)`) leads to its description.
-The tools are pinned by `bun.lock`; `bun update oxlint fallow` is a change like any other
-and may surface new findings.
+The tools are pinned: fallow by `bun.lock`, and the linter, type checker, formatter and test
+runner by the version of Bun. That version is in `.bun-version` and in `package.json`
+(`bun` and `@types/bun`); change them together. An update may surface new findings.
 
 Limits worth knowing:
 
-- oxlint's support for plugins written in JavaScript, which `tools/lint/synergy.ts`
-  uses, is marked alpha by oxlint. The rules are tested through the real linter, so an
-  update that breaks them fails `bun test`.
+- The stock rules are Bun's own versions of oxlint's. They were compared on the examples in
+  each rule's documentation before oxlint was removed, and agreed on all but two of 1120
+  findings. The project's rules are tested through the real linter, so an update that
+  breaks them fails `bun test`.
 - The custom rules read text, not types. `no-detached-method` only knows methods of the
   class it is looking at; `no-identity-compare` only sees a comparison with a named
   constant (`Vector3.zero`) or a `new Vector3(...)`. `a.position == b.position` is not

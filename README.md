@@ -45,7 +45,8 @@ It is aimed at strategy games (turn-based and real-time), but the engine is gene
 
 ## Quick start
 
-Requires [Bun](https://bun.sh) (developed and tested with 1.4).
+Requires [Bun](https://bun.sh) (developed and tested with 1.5), or Node with npm or pnpm, which
+install Bun into the project ([docs/parallel-work.md](docs/parallel-work.md)).
 
 ```bash
 bun install
@@ -117,6 +118,7 @@ project's repository, sharing its art and audio, see
 - [Architecture](docs/architecture.md): how it sits on PlayCanvas, the frame loop, headless mode
 - [Porting from Unity](docs/porting-from-unity.md): the order to bring an existing project across
 - [Inside a Unity project](docs/inside-a-unity-project.md): this template in a folder of the Unity repository, sharing its art and audio
+- [Working in parallel](docs/parallel-work.md): several agents on one small server, and servers without Bun
 - [Checks](docs/checks.md): what `bun run check` runs, the lint rules for Unity habits, the layering
 - [Tile maps](docs/tilemaps.md): grids, hex maps, layers, picking, pathfinding
 - [Content as data](docs/content.md): tile palettes, maps and definitions from JSON; exporting from Unity

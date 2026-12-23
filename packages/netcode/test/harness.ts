@@ -15,7 +15,7 @@ import {
   SendTo,
   Serializers,
 } from '../src';
-import { TestMachine, type TestMachineOptions, TestNetwork as BaseTestNetwork } from '../src/testing';
+import { TestMachine, TestNetwork as BaseTestNetwork } from '../src/testing';
 
 /** A scripted unit that exercises every kind of replicated member. */
 export class Unit extends NetworkBehaviour {
@@ -131,8 +131,6 @@ export class Machine extends TestMachine {
     return object.getComponent(Unit) as Unit;
   }
 }
-
-export type MachineOptions = TestMachineOptions;
 
 /** The simulated network from `@synergy/netcode/testing`, with every test prefab registered on each machine. */
 export class TestNetwork extends BaseTestNetwork<Machine> {

@@ -5,6 +5,7 @@ import packageJson from '../package.json';
 import rootConfig from '../tsconfig.json';
 import {
   clip,
+  onlyChangedTests,
   parseArgs,
   renderReport,
   sortFindings,
@@ -26,16 +27,26 @@ function result(name: string, status: StepResult['status'], output = ''): StepRe
 
 describe('arguments', () => {
   test('no arguments means every check, and nothing is changed', () => {
-    expect(parseArgs([])).toEqual({ fix: false, help: false, only: [], unknown: [] });
+    expect(parseArgs([])).toEqual({ fix: false, changed: false, help: false, only: [], unknown: [] });
   });
 
   test('step names pick steps, --fix asks for fixes', () => {
     expect(parseArgs(['--fix', 'lint', 'types'])).toEqual({
       fix: true,
+      changed: false,
       help: false,
       only: ['lint', 'types'],
       unknown: [],
     });
+  });
+
+  test('--changed narrows the test step and leaves the others whole', () => {
+    expect(parseArgs(['--changed']).changed).toBe(true);
+    const steps = onlyChangedTests(STEPS, 'abc123');
+    expect(steps.filter((narrowed, index) => narrowed !== STEPS[index]).map((narrowed) => narrowed.name)).toEqual([
+      'test',
+    ]);
+    expect(steps.find((narrowed) => narrowed.name === 'test')?.command).toContain('--changed=abc123');
   });
 
   test('anything else is reported, not ignored', () => {
@@ -141,7 +152,7 @@ describe('the report', () => {
   test('a failure shows its output, what to do, and how to rerun', () => {
     const output = 'game/src/Unit.ts:4:7: error eslint(prefer-const): `hp` is never reassigned.';
     const report = renderReport([result('lint', 'failed', output), result('types', 'passed')], 1);
-    expect(report).toContain('---- lint FAILED: mistakes in one file (oxlint) ----');
+    expect(report).toContain('---- lint FAILED: mistakes in one file (bun lint) ----');
     expect(report).toContain(`  ${output}`);
     expect(report).toContain('What to do:');
     expect(report).toContain('FAILED  lint    1.2s  1 problem');

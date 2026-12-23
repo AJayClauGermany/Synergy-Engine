@@ -15,6 +15,8 @@ Cloudflare Workers (preview deploys) · Electrobun (desktop).
 | `bun install` | Install dependencies |
 | `bun run dev` | Dev server with hot reload at http://localhost:3000 |
 | `bun run check` | **Every automatic check: lockfile, format, lint, types, tests, the guides against the code, project graph. Ends with `PASSED` or `FAILED`. Run it before you call a change done.** |
+| `bun run check --changed` | The same checks, but only the tests that import something this branch changed. For while you work; ends with `OK so far` |
+| `bun run queue` | Checks, builds and screenshots of every checkout on the machine share one memory budget and wait for each other (`docs/parallel-work.md`). This shows who runs and who waits |
 | `bun run fix` | Apply what a tool can fix by itself (lint fixes, formatting), then run the same checks |
 | `bun test` | Tests only (headless, about two seconds). `bun test game` runs one folder, `-t "name"` one test |
 | `bun run lint` / `typecheck` / `docs:check` / `lint:project` / `format` | One check by itself. `bun run lint path/to/File.ts` lints one file. `bun run check lint types` runs the ones named and ends with `OK so far`, not `PASSED` |
@@ -33,6 +35,8 @@ Cloudflare Workers (preview deploys) · Electrobun (desktop).
 | `bun run desktop:dev` / `desktop:build` | Electrobun desktop app |
 
 Use Bun, not Node/npm/Vite/Jest: `bun <file>`, `bun test`, `bun install`, `bunx <tool>`.
+On a machine without Bun, `npm install` or `pnpm install` brings it, and `npm run check`
+(`pnpm run check`) works like `bun run check` (`docs/parallel-work.md`).
 Environment variables are declared in `.env.schema` and loaded by varlock (the scripts run
 through `varlock run --`); see `docs/environment.md`.
 
@@ -68,16 +72,18 @@ cloudflare/worker.ts     gate in front of the static build (Cloudflare Access or
 desktop/                 Electrobun shell
 scripts/                 dev server (and its devtools side, devserver.ts; jsxSource.ts records the
                          file and line of each JSX element and GameObject), build, deploy, rename,
-                         screenshot, logs and report tools, the check runner, the check that
-                         holds the guides to the code (docs.ts)
+                         screenshot, logs and report tools, the check runner, the memory queue
+                         that checkouts share (queue.ts), the check that holds the guides to
+                         the code (docs.ts)
 tools/unity/             editor script that exports Unity tiles, tilemaps and ScriptableObjects
-tools/lint/              lint rules for the mistakes a Unity port makes (loaded by oxlint)
+tools/lint/              lint rules for the mistakes a Unity port makes (loaded by `bun lint`)
 tools/archgate/          tests for the decision records' rules, run without archgate
 .archgate/               architecture decisions (archgate, optional): ADRs to read before
                          working in an area, each with the rules that check it (README.md)
 .env.schema              every environment variable: type, comment, secret or not (varlock)
 docs/                    setup.md (accounts, secrets, first deploy), unity-to-synergy.md, devtools.md,
                          porting-from-unity.md, checks.md, content.md, tilemaps.md,
+                         parallel-work.md (several agents on one small server; npm and pnpm),
                          architecture.md, multiplayer.md, netcode.md, environment.md,
                          deploying.md, desktop.md, inside-a-unity-project.md (this template in a
                          folder of a Unity project's repository, sharing its art and audio)
@@ -238,6 +244,9 @@ spawn into it when `onLoadComplete` fires for client 0, and enable play on
 `TestNetwork` from `@synergy/netcode/testing` (`game/test/frontier.test.ts`).
 
 ## Verifying your work
+
+Other agents may be checking their own worktrees on the same machine. If a check says it is
+waiting for memory, let it wait: it starts by itself. Do not start it again or stop theirs.
 
 Work in small steps and let the tools answer: change one thing, run `bun run fix`, read
 the **first** failure, do what its "What to do" says, run it again. `docs/checks.md`

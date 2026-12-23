@@ -284,7 +284,7 @@ describe('time and scenes', () => {
 
   test('a missing canvas element is an error, not a silent headless engine', async () => {
     const missing = null as unknown as HTMLCanvasElement; // what getElementById returns for a wrong id
-    expect(Engine.create({ canvas: missing })).rejects.toThrow(/canvas element was not found/);
+    await expect(Engine.create({ canvas: missing })).rejects.toThrow(/canvas element was not found/);
     const headless = await Engine.create();
     expect(headless.isHeadless).toBe(true);
     headless.dispose();

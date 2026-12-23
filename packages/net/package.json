@@ -18,7 +18,7 @@
     "peerjs": { "optional": true }
   },
   "devDependencies": {
-    "convex": "^1.49.0",
+    "convex": "^1.52.0",
     "peerjs": "^1.5.5"
   }
 }

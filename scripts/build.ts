@@ -16,6 +16,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import jsxSource from './jsxSource';
+import { queueThisProcess } from './queue';
 
 const root = path.resolve(import.meta.dir, '..');
 const { values } = parseArgs({
@@ -28,6 +29,7 @@ const { values } = parseArgs({
 });
 const outdir = path.resolve(root, values.outdir);
 
+await queueThisProcess('build', 260);
 await rm(outdir, { recursive: true, force: true });
 
 // A fingerprint of the source this build is made from, readable in the game as

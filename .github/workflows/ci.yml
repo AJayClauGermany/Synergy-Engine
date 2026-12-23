@@ -24,3 +24,15 @@ jobs:
       # Lockfile, formatting, lint, types, every test (headless) and the project graph: docs/checks.md.
       - run: bun run check
       - run: bun run build
+
+  # A server that has Node and no Bun: npm or pnpm installs it (docs/parallel-work.md).
+  without-bun:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        manager: [npm, pnpm]
+    steps:
+      - uses: actions/checkout@v4
+      - run: npx --yes ${{ matrix.manager }} install
+      - run: npx --yes ${{ matrix.manager }} run check
