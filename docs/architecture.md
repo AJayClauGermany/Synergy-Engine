@@ -50,6 +50,7 @@ PlayCanvas owns `requestAnimationFrame`. Synergy hooks three points of its updat
    input edges cleared
 
 then PlayCanvas renders. `packages/engine/src/core/Engine.ts` is the whole loop.
+Each step is timed when `engine.profiler` is set ([profiling.md](profiling.md)).
 
 ## Lifecycle rules worth knowing
 

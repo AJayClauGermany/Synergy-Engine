@@ -15,6 +15,16 @@ export {
   type LogCaptureOptions,
 } from './logs';
 export { buildReport, type Report, type ReportExtra } from './report';
+export {
+  analyzeProfile,
+  type Finding,
+  type FindingLevel,
+  type ProfileAnalysis,
+  type SampleRow,
+  type SlowFrame,
+  type Spread,
+} from './profile/analyze';
+export { compareProfiles, formatProfile, formatStatistics } from './profile/format';
 export { Feedback, type FeedbackOptions, type LiveTarget, type SavedFeedback } from './feedback/Feedback';
 export {
   formatFeedback,

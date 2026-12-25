@@ -27,6 +27,11 @@ class BehaviourList {
     }
   }
 
+  /** How many are registered. */
+  get count(): number {
+    return this.items.length;
+  }
+
   run(message: MessageName): void {
     this.iterating++;
     // Behaviours added during this pass wait until the next frame.
@@ -172,6 +177,15 @@ export class Lifecycle {
   }
 
   // ---- Update lists -----------------------------------------------------------------
+
+  /** How many scripts are called each frame, by message. */
+  get updateCounts(): { update: number; lateUpdate: number; fixedUpdate: number } {
+    return {
+      update: this.updates.count,
+      lateUpdate: this.lateUpdates.count,
+      fixedUpdate: this.fixedUpdates.count,
+    };
+  }
 
   register(behaviour: MonoBehaviour): void {
     if (behaviour._has('update')) this.updates.add(behaviour);

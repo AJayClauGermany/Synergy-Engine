@@ -7,6 +7,7 @@ import {
   instantiate,
   MonoBehaviour,
   nameType,
+  Profiler,
   Quaternion,
   SceneManager,
   Time,
@@ -33,6 +34,14 @@ import {
   type VarUpdate,
 } from './protocol';
 import { isRecipient, type RpcAudience, type RpcDefinition, SendTo } from './Rpc';
+
+/** For the profiler: how much goes over the network in each frame. Unity: the profiler's NGO Messages module. */
+function countMessage(direction: 'sent' | 'received', message: unknown): void {
+  // The size is what JSON makes of it, which only a recording is worth working out for.
+  if (!Profiler.enabled) return;
+  Profiler.count(`messages ${direction}`);
+  Profiler.count(`bytes ${direction}`, JSON.stringify(message).length);
+}
 
 /** Settings shared by every machine. Unity: `NetworkConfig`. */
 export interface NetworkConfig {
@@ -649,6 +658,7 @@ export class NetworkManager extends MonoBehaviour {
     }
     const message = item.message as { t?: unknown } | null;
     if (!message || typeof message !== 'object' || typeof message.t !== 'string') return;
+    countMessage('received', item.message);
     if (this.isServer) this.onServerMessage(item.peer, message as ClientMessage);
     else if (this.role === 'client' && item.peer === this.serverPeer) this.onClientMessage(message as ServerMessage);
   }
@@ -1414,11 +1424,16 @@ export class NetworkManager extends MonoBehaviour {
       return;
     }
     const peer = this.peerOfClient.get(clientId);
-    if (peer !== undefined) this.transport?.send(peer, message);
+    if (peer !== undefined) {
+      countMessage('sent', message);
+      this.transport?.send(peer, message);
+    }
   }
 
   private sendToServer(message: ClientMessage): void {
-    if (this.serverPeer !== null) this.transport?.send(this.serverPeer, message);
+    if (this.serverPeer === null) return;
+    countMessage('sent', message);
+    this.transport?.send(this.serverPeer, message);
   }
 
   private requireServer(action: string): void {

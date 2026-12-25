@@ -46,10 +46,17 @@ export interface SavedAt {
 /** What a tool sends to ask for a report. */
 export interface ReportRequest {
   readonly note?: string;
+  /** Record this many seconds of play first, for `performance.md`. Without it the report has the last frames. */
+  readonly seconds?: number;
 }
 
 /** Messages the server sends down the socket. */
-export type ServerMessage = { readonly type: 'report'; readonly id: string; readonly note: string };
+export type ServerMessage = {
+  readonly type: 'report';
+  readonly id: string;
+  readonly note: string;
+  readonly seconds?: number;
+};
 
 /** Messages the page sends up the socket. */
 export type PageMessage =

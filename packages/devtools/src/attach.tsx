@@ -1,4 +1,4 @@
-import { type Engine, Gizmos, ScreenCapture } from '@synergy/engine';
+import { type Engine, Gizmos, Profiler, ScreenCapture } from '@synergy/engine';
 import { render } from 'preact';
 import { EditorApplication } from './EditorApplication';
 import { EditorPrefs } from './EditorPrefs';
@@ -35,8 +35,12 @@ export interface EditorHandle {
   open(): void;
   close(): void;
   toggle(): void;
-  /** Saves a report (`.reports/<time>/` and `.reports/latest/`) and resolves to its folder. */
-  report(note?: string): Promise<string | null>;
+  /**
+   * Saves a report (`.reports/<time>/` and `.reports/latest/`) and resolves to its folder.
+   * With `seconds`, that much play is recorded first and its `performance.md` is about
+   * exactly that; without, it is about the last ten seconds or so.
+   */
+  report(note?: string, seconds?: number): Promise<string | null>;
   /**
    * Notes made by clicking things in the game, and the prompt they become (F7 opens the
    * picker). From the console: `synergy.editor.feedback.note(x, y, 'comment')`, then
@@ -146,7 +150,16 @@ export function attachEditor(engine: Engine, options: AttachEditorOptions = {}):
     open: () => setOpen(true),
     close: () => setOpen(false),
     toggle: () => setOpen(!isOpen),
-    async report(note = '') {
+    async report(note = '', seconds = 0) {
+      if (seconds > 0) {
+        engine.run(() => {
+          Profiler.enabled = true;
+          // Screens go up to 240 Hz; the frames of the whole recording have to fit.
+          Profiler.maxFrames = Math.max(Profiler.maxFrames, Math.ceil(seconds * 250));
+          Profiler.clear();
+        });
+        await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+      }
       const { report, folder } = await saveReport(note);
       if (folder) {
         copy(folder);
@@ -178,10 +191,16 @@ export function attachEditor(engine: Engine, options: AttachEditorOptions = {}):
     },
   };
 
-  const link = new DevServerLink(logs, (note) => handle.report(note));
+  const link = new DevServerLink(logs, (note, seconds) => handle.report(note, seconds));
   const stopLink = link.start(
     `=== Synergy log ${new Date().toISOString()} ${location.href}${options.header ? ` ${options.header}` : ''} ===`,
   );
+
+  // Always recording, so that a report made just after a stutter has the stutter in it. The
+  // editor's Profiler switches it off for whoever wants the last few microseconds back.
+  engine.run(() => {
+    if (EditorPrefs.getBool('profiler.record', true)) Profiler.enabled = true;
+  });
 
   engine.editor = {
     pause: () => {

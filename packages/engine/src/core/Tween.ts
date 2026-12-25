@@ -241,6 +241,11 @@ export class Tween extends CustomYieldInstruction {
 export class TweenRunner {
   private tweens: Tween[] = [];
 
+  /** Tweens that are running or waiting out their delay. */
+  get count(): number {
+    return this.tweens.length;
+  }
+
   constructor(private readonly reportError: (error: unknown, context: string) => void) {}
 
   add(tween: Tween): void {

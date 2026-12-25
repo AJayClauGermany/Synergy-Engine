@@ -1,5 +1,7 @@
-import { Debug, type Engine, SceneManager, ScreenCapture } from '@synergy/engine';
+import { Debug, type Engine, Profiler, SceneManager, ScreenCapture } from '@synergy/engine';
 import { formatEntry, type LogCapture } from './logs';
+import { analyzeProfile } from './profile/analyze';
+import { formatProfile, verdictOf } from './profile/format';
 
 /**
  * A report is everything someone needs to look at a problem without the game in front of
@@ -10,7 +12,7 @@ import { formatEntry, type LogCapture } from './logs';
 export interface Report {
   /** The game view as a PNG data URL, or `null` when it could not be read. */
   readonly screenshot: string | null;
-  /** Text files by name: `summary.md`, `log.txt`, `hierarchy.txt`, `hud.txt`; with feedback, `feedback.md` and `feedback.json`. */
+  /** Text files by name: `summary.md`, `log.txt`, `hierarchy.txt`, `hud.txt`; `performance.md` and `profile.json` when frames were recorded; with feedback, `feedback.md` and `feedback.json`. */
   readonly files: Readonly<Record<string, string>>;
   /** More pictures as PNG data URLs by name: `feedback.png`, `note-1.png` (see `Feedback.save`). */
   readonly images?: Readonly<Record<string, string>>;
@@ -43,6 +45,9 @@ export async function buildReport(
   extra: ReportExtra = {},
 ): Promise<Report> {
   const feedback = extra.files?.['feedback.md'] !== undefined;
+  // Before the screenshot and the hierarchy, which are slow frames of their own.
+  const profile = engine.run(() => (Profiler.enabled ? Profiler.capture() : null));
+  const recorded = profile !== null && profile.frames.length > 0;
   const screenshot = await engine.run(() => ScreenCapture.captureScreenshotAsDataUrl());
   const hierarchy = engine.run(() => Debug.hierarchy());
   const hud = hudText();
@@ -68,6 +73,7 @@ export async function buildReport(
       `${engine.isRunning ? '' : ' (paused)'}`,
     `- View ${width}x${height}, renderer ${deviceType(engine)}`,
     `- Log: ${counts.error} errors, ${counts.warn} warnings, ${counts.log + counts.info + counts.debug} other`,
+    ...(recorded ? [`- Performance, last ${profile.frames.length} frames: ${verdictOf(analyzeProfile(profile))}`] : []),
     '',
     '## Files',
     '',
@@ -81,6 +87,12 @@ export async function buildReport(
     `- \`screenshot.png\`: the game view${screenshot ? '' : ' (could not be read this time)'}; the HUD is not in it`,
     '- `log.txt`: every console message and uncaught error since the page loaded',
     '- `hierarchy.txt`: every GameObject with its components, position and script fields',
+    ...(recorded
+      ? [
+          '- `performance.md`: where the time went in the frames before this report, and what stands out',
+          '- `profile.json`: the recording behind it, for `bun run profile --read`',
+        ]
+      : []),
     `- \`hud.txt\`: the text the HUD showed${hud ? '' : ' (empty: no HUD was mounted)'}`,
     '',
     '## Latest errors and warnings',
@@ -95,6 +107,7 @@ export async function buildReport(
       'log.txt': logs.text(),
       'hierarchy.txt': hierarchy,
       'hud.txt': hud,
+      ...(recorded ? { 'performance.md': formatProfile(profile), 'profile.json': JSON.stringify(profile) } : {}),
       ...extra.files,
     },
     images: extra.images,

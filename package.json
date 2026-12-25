@@ -29,6 +29,7 @@
     "hooks": "git config core.hooksPath .githooks",
     "rename": "bun scripts/rename.ts",
     "screenshot": "varlock run -- bun run scripts/screenshot.ts",
+    "profile": "varlock run -- bun run scripts/profile.ts",
     "report": "bun scripts/report.ts",
     "logs": "bun scripts/logs.ts",
     "backend": "convex dev",

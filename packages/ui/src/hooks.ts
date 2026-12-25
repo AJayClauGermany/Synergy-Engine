@@ -1,4 +1,4 @@
-import type { Engine, Observable, ReadonlyValue, UnityEvent } from '@synergy/engine';
+import { type Engine, type Observable, Profiler, type ReadonlyValue, type UnityEvent } from '@synergy/engine';
 import { useContext, useEffect, useLayoutEffect, useReducer, useRef } from 'preact/hooks';
 import { EngineContext } from './mount';
 
@@ -57,7 +57,7 @@ export function useFrame(callback: () => void): void {
     latest.current = callback;
   });
   useEffect(() => {
-    const handler = () => latest.current();
+    const handler = () => Profiler.sample('HUD useFrame', latest.current);
     engine.app.on('frameend', handler);
     return () => {
       engine.app.off('frameend', handler);

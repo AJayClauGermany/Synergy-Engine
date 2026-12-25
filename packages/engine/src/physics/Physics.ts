@@ -102,6 +102,7 @@ export class Physics {
   static raycast(origin: Vector3, direction: Vector3, maxDistance?: number, layerMask?: number): RaycastHit | null;
   static raycast(a: Ray | Vector3, b?: Vector3 | number, c?: number, d?: number): RaycastHit | null {
     const { ray, maxDistance, layerMask } = toRay(a, b, c, d);
+    currentEngine().profiler?.count('raycasts', 1);
     let closest: RaycastHit | null = null;
     for (const collider of currentEngine().colliders) {
       if (!matches(collider, layerMask)) continue;
@@ -116,6 +117,7 @@ export class Physics {
   static raycastAll(origin: Vector3, direction: Vector3, maxDistance?: number, layerMask?: number): RaycastHit[];
   static raycastAll(a: Ray | Vector3, b?: Vector3 | number, c?: number, d?: number): RaycastHit[] {
     const { ray, maxDistance, layerMask } = toRay(a, b, c, d);
+    currentEngine().profiler?.count('raycasts', 1);
     const hits: RaycastHit[] = [];
     for (const collider of currentEngine().colliders) {
       if (!matches(collider, layerMask)) continue;

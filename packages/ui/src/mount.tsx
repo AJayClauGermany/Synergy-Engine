@@ -1,5 +1,6 @@
 import type { Engine } from '@synergy/engine';
 import { type ComponentChildren, createContext, render } from 'preact';
+import { profileRenders } from './profile';
 
 export const EngineContext = createContext<Engine | null>(null);
 
@@ -39,6 +40,7 @@ const STYLE = `
  */
 export function mountUI(element: ComponentChildren, options: MountOptions): MountedUI {
   const { engine } = options;
+  profileRenders();
   const container = options.container ?? engine.canvas.parentElement;
   if (!container) throw new Error('mountUI: the canvas has no parent element to hold the UI overlay.');
   if (getComputedStyle(container).position === 'static') container.style.position = 'relative';

@@ -7,6 +7,7 @@ import { CoroutineScheduler } from './Coroutine';
 import { InputState } from './Input';
 import { Lifecycle } from './Lifecycle';
 import { announceLog } from './Debug';
+import type { ProfilerRecorder } from './ProfilerRecorder';
 import { currentEngineOrNull, setCurrentEngine } from './runtime';
 import { SceneState } from './SceneManager';
 import { TimeState } from './Time';
@@ -131,6 +132,9 @@ export class Engine {
    */
   editor: EditorHooks | null = null;
 
+  /** @internal Set while `Profiler.enabled`: everything that is timed asks it. */
+  profiler: ProfilerRecorder | null = null;
+
   /** @internal True while a frame's updates are running. */
   inFrame = false;
   private running = false;
@@ -180,7 +184,14 @@ export class Engine {
 
     this.app.on('frameupdate', (milliseconds: number) => {
       this.pendingRawDelta = milliseconds / 1000;
+      this.profiler?.beginFrame(milliseconds);
     });
+    let render = 0;
+    this.app.on('prerender', () => {
+      render = this.profiler?.begin('Render') ?? 0;
+    });
+    this.app.on('postrender', () => this.profiler?.end(render));
+    this.app.on('frameend', () => this.profiler?.endLoop());
     this.app.systems.on('update', this.onUpdate, this);
     this.app.systems.on('postUpdate', this.onLateUpdate, this);
     this.app.on('update', this.onEndOfFrame, this);
@@ -249,6 +260,7 @@ export class Engine {
     this.run(() => {
       this.pendingRawDelta = deltaTime;
       this.stepping = true;
+      this.profiler?.beginFrame(0);
       try {
         this.app.update(deltaTime * this.time.timeScale);
       } finally {
@@ -261,6 +273,7 @@ export class Engine {
         }
       }
       if (!this.isHeadless) this.app.render();
+      this.profiler?.finishFrame(0, false);
     });
   }
 
@@ -343,7 +356,7 @@ export class Engine {
     this.inFrame = true;
     time.beginFrame(raw, !this.stepping);
     this.input.beginFrame(time.unscaledDeltaTime);
-    this.lifecycle.runStarts();
+    this.phase('Start', () => this.lifecycle.runStarts());
 
     let steps = 0;
     while (time.accumulator >= time.fixedDeltaTime && steps < MAX_FIXED_STEPS) {
@@ -351,8 +364,10 @@ export class Engine {
       time.fixedTime += time.fixedDeltaTime;
       time.inFixedTimeStep = true;
       try {
-        this.lifecycle.runFixedUpdates();
-        this.coroutines.tick('fixed');
+        this.phase('FixedUpdate', () => {
+          this.lifecycle.runFixedUpdates();
+          this.coroutines.tick('fixed');
+        });
       } finally {
         time.inFixedTimeStep = false;
       }
@@ -361,20 +376,22 @@ export class Engine {
     // Drop any backlog rather than trying to catch up forever.
     if (steps === MAX_FIXED_STEPS) time.accumulator %= time.fixedDeltaTime;
 
-    dispatchMouseMessages(this);
-    this.lifecycle.runUpdates();
-    this.tweens.tick(time.deltaTime, time.unscaledDeltaTime);
-    this.coroutines.tick('update');
+    this.phase('Mouse events', () => dispatchMouseMessages(this));
+    this.phase('Update', () => this.lifecycle.runUpdates());
+    this.phase('Tweens', () => this.tweens.tick(time.deltaTime, time.unscaledDeltaTime));
+    this.phase('Coroutines', () => this.coroutines.tick('update'));
   }
 
   private onLateUpdate(): void {
-    this.lifecycle.runLateUpdates();
+    this.phase('LateUpdate', () => this.lifecycle.runLateUpdates());
   }
 
   private onEndOfFrame(): void {
     try {
-      this.coroutines.tick('endOfFrame');
-      this.lifecycle.processDestroyQueue();
+      this.phase('End of frame', () => {
+        this.coroutines.tick('endOfFrame');
+        this.lifecycle.processDestroyQueue();
+      });
     } finally {
       this.input.endFrame();
       this.inFrame = false;
@@ -382,6 +399,21 @@ export class Engine {
       this.app.maxDeltaTime = this.time.maximumDeltaTime;
     }
     this.scenes.pump();
+  }
+
+  /** Runs one part of the frame, timed under its name while the profiler records. */
+  private phase(name: string, run: () => void): void {
+    const { profiler } = this;
+    if (!profiler) {
+      run();
+      return;
+    }
+    const mark = profiler.begin(name);
+    try {
+      run();
+    } finally {
+      profiler.end(mark);
+    }
   }
 
   // ---- Browser wiring -----------------------------------------------------------------

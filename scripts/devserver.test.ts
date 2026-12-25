@@ -68,11 +68,23 @@ describe('reports and screenshots', () => {
   test('a report is written to its own folder and copied to latest; unknown file names are ignored', async () => {
     const response = await post(DEV_ENDPOINTS.report, {
       screenshot: PNG,
-      files: { 'summary.md': '# hi', 'log.txt': 'log', '../../evil.sh': 'rm -rf /' },
+      files: {
+        'summary.md': '# hi',
+        'log.txt': 'log',
+        'performance.md': '# p',
+        'profile.json': '{}',
+        '../../evil.sh': 'rm -rf /',
+      },
     });
     const { path: folder } = (await response.json()) as { path: string };
     expect(folder).toMatch(/^\.reports\/\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d-\d{3}$/);
-    expect((await readdir(path.join(root, folder))).toSorted()).toEqual(['log.txt', 'screenshot.png', 'summary.md']);
+    expect((await readdir(path.join(root, folder))).toSorted()).toEqual([
+      'log.txt',
+      'performance.md',
+      'profile.json',
+      'screenshot.png',
+      'summary.md',
+    ]);
     expect(await read('.reports/latest/summary.md')).toBe('# hi');
   });
 
@@ -109,6 +121,17 @@ describe('asking an open page for a report', () => {
     expect(sent).toEqual([{ type: 'report', id: '1', note: 'units do not move' }]);
     server.websocket.message(page as never, JSON.stringify({ type: 'reported', id: '1', path: '.reports/x' }));
     expect(await (await pending).json()).toEqual({ path: '.reports/x' });
+
+    // `bun run profile --live`: record first. Not for longer than a request may take.
+    void post(DEV_ENDPOINTS.requestReport, { seconds: 5 });
+    void post(DEV_ENDPOINTS.requestReport, { seconds: 1e9 });
+    await Bun.sleep(0);
+    expect(sent.slice(1)).toEqual([
+      { type: 'report', id: '2', note: '', seconds: 5 },
+      { type: 'report', id: '3', note: '', seconds: 120 },
+    ]);
+    for (const id of ['2', '3'])
+      server.websocket.message(page as never, JSON.stringify({ type: 'reported', id, path: '.reports/y' }));
     server.websocket.close(page as never);
     expect(server.pages).toBe(0);
   });

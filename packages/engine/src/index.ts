@@ -28,6 +28,9 @@ export {
 export { Time } from './core/Time';
 export { Input, KeyCode, Screen } from './core/Input';
 export { Debug } from './core/Debug';
+export { Profiler } from './core/Profiler';
+export type { ProfilerCapture, ProfilerEnvironment, ProfilerFrame, ProfilerSampleInfo } from './core/ProfilerRecorder';
+export type { SceneStatistics, TextureStatistics } from './core/statistics';
 export { Application, LogType } from './core/Application';
 export { Gizmos } from './core/Gizmos';
 export { ScreenCapture } from './core/ScreenCapture';

@@ -23,9 +23,10 @@ Cloudflare Workers (preview deploys) · Electrobun (desktop).
 | `bun run coverage` | Tests with coverage: per file, the lines no test reached |
 | `bun run adrs` | Optional, not part of `bun run check`: the decisions in `.archgate/adrs/`, checked by archgate. Catches names that only meet at run time (a scene, layer, tag or environment variable) and engine guards that otherwise throw only when the code runs (`.archgate/README.md`) |
 | `bun run build` | Production build into `dist/` |
-| `bun run screenshot` | Build, open in headless Chromium, save `.screenshots/game.png` and the page's log beside it (`game.log`); fails on page errors. `--hierarchy` prints the scene as text, `--logs` the log so far; `--devtools` shows the editor; `--renderer webgl2` forces WebGL2 (the game prefers WebGPU); `--players 2` opens two players in a local room and saves an image per player (`--on 2` drives player 2) |
+| `bun run screenshot` | Build, open in headless Chromium, save `.screenshots/game.png` and the page's log beside it (`game.log`); fails on page errors. `--hierarchy` prints the scene as text, `--stats` what it holds (objects, triangles, textures), `--logs` the log so far; `--devtools` shows the editor; `--renderer webgl2` forces WebGL2 (the game prefers WebGPU); `--players 2` opens two players in a local room and saves an image per player (`--on 2` drives player 2) |
 | `bun run logs` | Print `.logs/game.log`: what the game open under `bun run dev` logged (`--errors`, `--tail 50`) |
-| `bun run report` | Ask the game open under `bun run dev` for a report (screenshot, log, hierarchy, HUD text) and print its summary |
+| `bun run profile` | **Where the time goes**: plays the game in headless Chromium and prints a verdict, findings with what to do, and the cost of each script, rendering step, HUD component and function (file and line). `--scene`, `--click`/`--key` as in `screenshot`; `--name before` then `--compare before` shows whether a change helped; `--live` records the game open under `bun run dev`, on the person's machine (`docs/profiling.md`) |
+| `bun run report` | Ask the game open under `bun run dev` for a report (screenshot, log, hierarchy, HUD text, performance) and print its summary |
 | `bun run backend` | Convex dev deployment (interactive login the first time); writes its URL to `.env.local` |
 | `bun run env` | Check environment variables against `.env.schema` (secrets masked) |
 | `bun run preview:local` / `preview:deploy` / `deploy` | Cloudflare: local gate, branch preview, main deployment. The deploys move hashed assets to R2 and set up Cloudflare Access (`docs/deploying.md`) |
@@ -64,7 +65,7 @@ packages/engine/         Unity-style runtime on PlayCanvas   (@synergy/engine)
 packages/ui/             Preact helpers: mountUI, useObservable, WorldAnchor   (@synergy/ui)
 packages/net/            command sessions, transports, Convex lobby   (@synergy/net)
 packages/netcode/        Netcode for GameObjects on those transports  (@synergy/netcode)
-packages/devtools/       the editor (Hierarchy, Inspector, Console), log capture, reports,
+packages/devtools/       the editor (Hierarchy, Inspector, Console, Profiler), log capture, reports,
                          feedback (click a thing, comment, copy a prompt); development
                          builds only, like UnityEditor   (@synergy/devtools)
 convex/                  backend functions; _generated/ is generated, never edit it
@@ -72,7 +73,7 @@ cloudflare/worker.ts     gate in front of the static build (Cloudflare Access or
 desktop/                 Electrobun shell
 scripts/                 dev server (and its devtools side, devserver.ts; jsxSource.ts records the
                          file and line of each JSX element and GameObject), build, deploy, rename,
-                         screenshot, logs and report tools, the check runner, the memory queue
+                         screenshot, profile, logs and report tools, the check runner, the memory queue
                          that checkouts share (queue.ts), the check that holds the guides to
                          the code (docs.ts)
 tools/unity/             editor script that exports Unity tiles, tilemaps and ScriptableObjects
@@ -81,7 +82,7 @@ tools/archgate/          tests for the decision records' rules, run without arch
 .archgate/               architecture decisions (archgate, optional): ADRs to read before
                          working in an area, each with the rules that check it (README.md)
 .env.schema              every environment variable: type, comment, secret or not (varlock)
-docs/                    setup.md (accounts, secrets, first deploy), unity-to-synergy.md, devtools.md,
+docs/                    setup.md (accounts, secrets, first deploy), unity-to-synergy.md, devtools.md, profiling.md,
                          porting-from-unity.md, checks.md, content.md, tilemaps.md,
                          parallel-work.md (several agents on one small server; npm and pnpm),
                          architecture.md, multiplayer.md, netcode.md, environment.md,
@@ -274,7 +275,11 @@ explains each check and every message of the project's own lint rules.
    `.reports/latest/summary.md` first. When they paste feedback (F7: notes made by clicking
    things in the game), each note names the file and line or the GameObject it is about:
    start there, and look at the `feedback.png` it names. `docs/devtools.md` has the rest.
-6. Optional: `bun run adrs` holds the change to the decisions in `.archgate/adrs/`. Read the
+6. Something slow, or a change meant to make it faster: measure with `bun run profile`
+   before and after (`--name before`, `--compare before`). Do not optimise from reading the
+   code, and do not claim a speed-up without the comparison. Its frame rate is software
+   rendering's; its CPU times are real (`docs/profiling.md`).
+7. Optional: `bun run adrs` holds the change to the decisions in `.archgate/adrs/`. Read the
    ADR for the area you are working in before you start (`.archgate/README.md` lists them);
    its Decision and Do's and Don'ts are short on purpose.
 
@@ -349,6 +354,7 @@ task before starting it; each ends with how to check the work.
 | Networked objects, `NetworkVariable`s, RPCs | `netcode` |
 | Unity C# or a Unity tutorial into this engine | `port-from-unity` |
 | Something is broken and you do not know why | `debug-a-problem` |
+| Slow, stuttering, growing in memory; optimising anything | `profile-performance` |
 | Checking a change before calling it done | `verify-changes` |
 | An API or component in `packages/engine` | `extend-engine` |
 | Preview deploys, the desktop app | `ship-it` |
