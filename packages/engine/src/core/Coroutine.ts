@@ -1,5 +1,7 @@
 import type { MonoBehaviour } from './MonoBehaviour';
+import { currentEngineOrNull } from './runtime';
 import type { TimeState } from './Time';
+import { typeNameOf } from './typeNames';
 
 /** Base class for the things a coroutine can `yield` to wait on. */
 export abstract class YieldInstruction {
@@ -126,9 +128,39 @@ function isThenable(value: unknown): value is PromiseLike<unknown> {
   return typeof value === 'object' && value !== null && typeof (value as PromiseLike<unknown>).then === 'function';
 }
 
+/** Names already worked out, by the prototype all generators of one function share. */
+const routineNames = new WeakMap<object, string>();
+
+/**
+ * `UnitView.walk` for a coroutine made by `UnitView`'s `*walk()`. A generator does not say
+ * which function made it, but it inherits from that function's `prototype`, so the owner's
+ * methods can be searched for it. One made elsewhere is `UnitView (coroutine)`.
+ */
+function routineName({ _owner: owner, _routine: routine, _invoke: invoke }: Coroutine): string {
+  // (`invoke` wraps the method in a generator of its own, so there is nothing to find.)
+  if (invoke) return `${typeNameOf(owner)} (invoke)`;
+  const made = Object.getPrototypeOf(routine) as object;
+  const known = routineNames.get(made);
+  if (known) return known;
+  let name = `${typeNameOf(owner)} (coroutine)`;
+  for (let type = Object.getPrototypeOf(owner) as object | null; type; type = Object.getPrototypeOf(type) as object) {
+    for (const [key, { value }] of Object.entries(Object.getOwnPropertyDescriptors(type))) {
+      if (typeof value === 'function' && (value as { prototype?: unknown }).prototype === made)
+        name = `${typeNameOf(owner)}.${key}`;
+    }
+  }
+  routineNames.set(made, name);
+  return name;
+}
+
 /** @internal Runs every coroutine in the engine. */
 export class CoroutineScheduler {
   private active: Coroutine[] = [];
+
+  /** Coroutines and pending invokes that have not finished. */
+  get count(): number {
+    return this.active.reduce((total, coroutine) => total + (coroutine._done ? 0 : 1), 0);
+  }
 
   constructor(
     private readonly time: TimeState,
@@ -213,6 +245,20 @@ export class CoroutineScheduler {
   }
 
   private step(coroutine: Coroutine): void {
+    const profiler = currentEngineOrNull()?.profiler;
+    if (!profiler) {
+      this.advance(coroutine);
+      return;
+    }
+    const mark = profiler.begin(routineName(coroutine));
+    try {
+      this.advance(coroutine);
+    } finally {
+      profiler.end(mark);
+    }
+  }
+
+  private advance(coroutine: Coroutine): void {
     while (!coroutine._done) {
       const iterator = coroutine._stack[coroutine._stack.length - 1];
       if (!iterator) {

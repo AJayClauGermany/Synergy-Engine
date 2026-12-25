@@ -4,7 +4,7 @@ Unity has an editor around the game; Synergy has the game in a page. For develop
 builds, `@synergy/devtools` puts the parts of Unity's editor that matter while a game runs
 back around it, and writes what happens to files a person or an agent can read:
 
-- **The editor**: Unity's default layout (Hierarchy, Game, Inspector, Console) with Play,
+- **The editor**: Unity's default layout (Hierarchy, Game, Inspector, Console, Profiler) with Play,
   Pause and Step in the toolbar. Hidden until you press <kbd>`</kbd>.
 - **The log**: every console message and uncaught error, with the time, frame and game
   time of each, in `.logs/game.log`.
@@ -131,6 +131,7 @@ make a note and save it.
 |----------|-------------|
 | What the person's game logged | `bun run logs` (`--errors`, `--warnings`, `--tail 50`, `--previous`), or read `.logs/game.log` |
 | What the person is looking at, now | `bun run report` (`--note "..."`): asks the open page for a report and prints its summary |
+| Why it is slow on the person's machine | `bun run profile --live`, or `performance.md` in a report ([profiling.md](profiling.md)) |
 | The report the person saved | `.reports/latest/summary.md` first; it lists the other files |
 | The feedback the person gave (F7) | The prompt they pasted has it all. Its pictures: `feedback.png` and `note-N.png` in the folder it names |
 | The game without a person | `bun run screenshot`: its own headless browser; saves the image and, beside it, the page's log (`.screenshots/game.log`) |
@@ -146,6 +147,8 @@ A report folder holds:
 | `log.txt` | Every console message and uncaught error since the page loaded |
 | `hierarchy.txt` | `Debug.hierarchy()`: every GameObject with its components, position and script fields |
 | `hud.txt` | The text the HUD showed |
+| `performance.md` | Where the time went in the last 600 frames, and what stands out ([profiling.md](profiling.md)) |
+| `profile.json` | The same recording as data, for `bun run profile --read` |
 
 A line of the log reads:
 
@@ -187,6 +190,10 @@ GameObject or component, Unity's `context` argument, selects it:
 ```ts
 Debug.log('No path to target', this.gameObject);
 ```
+
+**Profiler.** The tab beside the Console: a bar per frame, and below it what each script,
+rendering step and HUD component took. Click a bar to pause and see that frame.
+[profiling.md](profiling.md) says how to read it.
 
 **Game.** The game, laid out in the middle. Its header shows the view size, the
 renderer, the frame rate and frame number, and the **Gizmos** toggle.
@@ -239,7 +246,7 @@ hides a field), `[ContextMenu]`, `Handles`, and saving changes made in the Inspe
 to the code: they last until the page reloads, as Inspector edits in Unity's play mode do.
 
 From the browser console a development build also has `synergy.editor`
-(`open()`, `close()`, `report(note)`, `screenshot(name)`, `logs.text()`).
+(`open()`, `close()`, `report(note, seconds)`, which records for that long first, `screenshot(name)`, `logs.text()`).
 
 ## How it is wired, and how it is left out
 

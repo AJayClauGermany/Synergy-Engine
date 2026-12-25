@@ -4,7 +4,8 @@
  *
  *   .logs/game.log            everything the page logged since it was last loaded
  *   .logs/game.previous.log   the load before that
- *   .reports/<time>/          summary.md, screenshot.png, log.txt, hierarchy.txt, hud.txt;
+ *   .reports/<time>/          summary.md, screenshot.png, log.txt, hierarchy.txt, hud.txt,
+ *                             performance.md, profile.json;
  *                             with feedback (F7): feedback.md, feedback.json, feedback.png, note-N.png
  *   .reports/latest/          a copy of the newest report
  *   .screenshots/dev-<time>.png
@@ -27,7 +28,16 @@ import {
 /** Reports hold a PNG; a log batch is text. Anything larger is a mistake, not a report. */
 const MAX_BODY = 40 * 1024 * 1024;
 /** Report files the page may write. A name from the page never becomes a path by itself. */
-const REPORT_FILES = new Set(['summary.md', 'log.txt', 'hierarchy.txt', 'hud.txt', 'feedback.md', 'feedback.json']);
+const REPORT_FILES = new Set([
+  'summary.md',
+  'log.txt',
+  'hierarchy.txt',
+  'hud.txt',
+  'performance.md',
+  'profile.json',
+  'feedback.md',
+  'feedback.json',
+]);
 /** The pictures the feedback tool adds: the marked-up view and a close-up per note. */
 const REPORT_IMAGE = /^(feedback|note-\d{1,3})\.png$/;
 const REPORT_TIMEOUT = 15_000;
@@ -148,13 +158,17 @@ export function createDevToolsServer(root: string, options: DevToolsServerOption
       );
     }
     const id = String(nextRequest++);
-    const message: ServerMessage = { type: 'report', id, note: String(request.note ?? '') };
+    const seconds = Math.min(Math.max(Number(request.seconds) || 0, 0), 120) || undefined;
+    const message: ServerMessage = { type: 'report', id, note: String(request.note ?? ''), seconds };
     page.send(JSON.stringify(message));
     return new Promise((resolve) => {
-      const timer = setTimeout(() => {
-        waiting.delete(id);
-        resolve(Response.json({ error: 'The game page did not answer in time.' }, { status: 504 }));
-      }, REPORT_TIMEOUT);
+      const timer = setTimeout(
+        () => {
+          waiting.delete(id);
+          resolve(Response.json({ error: 'The game page did not answer in time.' }, { status: 504 }));
+        },
+        REPORT_TIMEOUT + (seconds ?? 0) * 1000,
+      );
       waiting.set(id, (answer) => {
         clearTimeout(timer);
         resolve(answer);

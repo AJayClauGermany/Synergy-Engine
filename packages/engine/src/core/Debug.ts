@@ -6,7 +6,8 @@ import { EngineObject } from './EngineObject';
 import type { Engine } from './Engine';
 import { toPlayCanvasVec3 } from './handedness';
 import { describeHierarchy, type HierarchyOptions } from './hierarchy';
-import { currentEngineOrNull } from './runtime';
+import { currentEngine, currentEngineOrNull } from './runtime';
+import { collectStatistics, type SceneStatistics } from './statistics';
 
 /** A `Debug.drawLine` with a duration, kept until `until` (unscaled seconds). */
 interface TimedLine {
@@ -147,6 +148,18 @@ export class Debug {
    */
   static hierarchy(options: HierarchyOptions = {}): string {
     return describeHierarchy(options);
+  }
+
+  /**
+   * How much there is in the game right now, as numbers: GameObjects, components by type,
+   * scripts called every frame, meshes, triangles, materials, shadow lights, textures and
+   * graphics memory. Unity: the Game view's Stats window and the memory profiler's summary.
+   * `Profiler` says how long things take; this says how many of them there are.
+   *
+   *   bun run screenshot --stats
+   */
+  static statistics(): SceneStatistics {
+    return collectStatistics(currentEngine());
   }
 
   /**

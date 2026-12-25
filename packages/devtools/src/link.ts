@@ -26,7 +26,7 @@ export class DevServerLink {
 
   constructor(
     private readonly logs: LogCapture,
-    private readonly onReportRequest: (note: string) => Promise<string | null>,
+    private readonly onReportRequest: (note: string, seconds?: number) => Promise<string | null>,
   ) {}
 
   /** Starts a new log file with a header, sends what was logged so far, then follows the log. */
@@ -113,7 +113,7 @@ export class DevServerLink {
     socket.addEventListener('message', (event) => {
       const message = JSON.parse(String(event.data)) as ServerMessage;
       if (message.type !== 'report') return;
-      this.onReportRequest(message.note).then(
+      this.onReportRequest(message.note, message.seconds).then(
         (path) => send({ type: 'reported', id: message.id, path }),
         (error: unknown) => send({ type: 'reported', id: message.id, path: null, error: String(error) }),
       );

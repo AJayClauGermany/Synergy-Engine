@@ -1,4 +1,5 @@
 import { isAlive } from '@synergy/engine';
+import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'preact/hooks';
 import { EditorPrefs } from '../EditorPrefs';
 import { type LogCapture, type LogEntry, type LogLevel } from '../logs';
@@ -34,7 +35,7 @@ function collapse(entries: readonly LogEntry[]): LogEntry[] {
  * which also filter. Clicking a row shows the whole message and its stack below, and
  * selects the GameObject it was logged with (`Debug.log('...', this.gameObject)`).
  */
-export function ConsolePanel({ logs }: { logs: LogCapture }) {
+export function ConsolePanel({ logs, tabs }: { logs: LogCapture; tabs: ComponentChildren }) {
   const [, redraw] = useReducer((count: number) => count + 1, 0);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [search, setSearch] = useState('');
@@ -89,7 +90,7 @@ export function ConsolePanel({ logs }: { logs: LogCapture }) {
   return (
     <section className="ed-panel ed-console" data-interactive>
       <div className="ed-tabs">
-        <span className="ed-tab">Console</span>
+        {tabs}
         <button
           type="button"
           onClick={() => {

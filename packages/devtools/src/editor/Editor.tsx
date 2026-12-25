@@ -7,6 +7,7 @@ import { Selection } from '../Selection';
 import { ConsolePanel } from './ConsolePanel';
 import { HierarchyPanel } from './HierarchyPanel';
 import { InspectorPanel } from './InspectorPanel';
+import { ProfilerPanel } from './ProfilerPanel';
 
 /** What the editor's buttons do; `attachEditor` supplies them. */
 export interface EditorActions {
@@ -156,9 +157,28 @@ function GamePanel({ engine, actions }: { engine: Engine; actions: EditorActions
   );
 }
 
+/** The windows that share the bottom of the editor, as tabs. It remembers which was open. */
+function BottomPanel({ engine, logs }: { engine: Engine; logs: LogCapture }) {
+  const [open, setOpen] = useState(EditorPrefs.getString('bottomPanel', 'Console'));
+  const tabs = ['Console', 'Profiler'].map((name) => (
+    <button
+      key={name}
+      type="button"
+      className={`ed-tab${name === open ? '' : ' ed-behind'}`}
+      onClick={() => {
+        EditorPrefs.setString('bottomPanel', name);
+        setOpen(name);
+      }}
+    >
+      {name}
+    </button>
+  ));
+  return open === 'Profiler' ? <ProfilerPanel engine={engine} tabs={tabs} /> : <ConsolePanel logs={logs} tabs={tabs} />;
+}
+
 /**
  * The editor: Unity's default layout with the game in the middle. The Hierarchy is on the
- * left, the Inspector on the right, the Console along the bottom, and Play, Pause and Step
+ * left, the Inspector on the right, the Console and the Profiler along the bottom, and Play, Pause and Step
  * in the toolbar. It redraws a few times a second while the game runs, so the Inspector
  * shows live values.
  */
@@ -180,7 +200,7 @@ export function Editor({ engine, logs, actions }: { engine: Engine; logs: LogCap
       <HierarchyPanel engine={engine} />
       <GamePanel engine={engine} actions={actions} />
       <InspectorPanel />
-      <ConsolePanel logs={logs} />
+      <BottomPanel engine={engine} logs={logs} />
     </div>
   );
 }

@@ -2,7 +2,7 @@ import { Behaviour } from './Component';
 import { Coroutine, type IEnumerator, WaitForSeconds, type Yieldable } from './Coroutine';
 import { Observable, UnityEvent } from './events';
 import { checkMessageNames, type UseCamelCase } from './messageNames';
-import { currentEngine } from './runtime';
+import { currentEngine, currentEngineOrNull } from './runtime';
 import { typeNameOf } from './typeNames';
 
 /**
@@ -291,11 +291,15 @@ export abstract class MonoBehaviour extends Behaviour {
   _send(message: MessageName): void {
     const handler = (this as unknown as Record<MessageName, (() => void) | undefined>)[message];
     if (typeof handler !== 'function') return;
+    const profiler = currentEngineOrNull()?.profiler;
+    const mark = profiler?.beginMessage(this, message) ?? 0;
     try {
       const result: unknown = (handler as () => unknown).call(this);
       if (result !== undefined && result !== null) this._returned(message, result);
     } catch (error) {
       currentEngine().reportError(error, `${typeNameOf(this)}.${message} on "${this.name}"`);
+    } finally {
+      profiler?.end(mark);
     }
   }
 

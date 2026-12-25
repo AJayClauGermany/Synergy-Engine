@@ -114,7 +114,8 @@ project's repository, sharing its art and audio, see
 
 - [Setting up](docs/setup.md): every piece around the game, once, start to finish; moving from a test game to the real one
 - [Unity to Synergy](docs/unity-to-synergy.md): the API map and the differences
-- [Devtools](docs/devtools.md): the editor (Hierarchy, Inspector, Console), the log file, one-key reports
+- [Devtools](docs/devtools.md): the editor (Hierarchy, Inspector, Console, Profiler), the log file, one-key reports
+- [Profiling](docs/profiling.md): where the time goes, for people and agents
 - [Architecture](docs/architecture.md): how it sits on PlayCanvas, the frame loop, headless mode
 - [Porting from Unity](docs/porting-from-unity.md): the order to bring an existing project across
 - [Inside a Unity project](docs/inside-a-unity-project.md): this template in a folder of the Unity repository, sharing its art and audio

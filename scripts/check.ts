@@ -118,6 +118,7 @@ export const STEPS: readonly Step[] = [
       'Run one file while you work on it: `bun test path/to/file.test.ts` (add `-t "name"` for one test).\n' +
       'Fix the code, or the test if what it expects is no longer right. Never skip or delete a test to pass.\n' +
       'If an object or a reference is missing, print the scene: console.log(Debug.hierarchy()).',
+    present: failedTestsFirst,
     detail(output) {
       const pass = Number(output.match(/^\s*(\d+) pass$/m)?.[1] ?? 0);
       const fail = Number(output.match(/^\s*(\d+) fail$/m)?.[1] ?? 0);
@@ -204,6 +205,41 @@ export interface StepResult {
   seconds: number;
   /** Everything the command printed, without colour codes. */
   output: string;
+}
+
+/**
+ * bun prints what passing tests log as well, and one logged GameObject is thousands of
+ * lines: the test that failed would be past the limit. So each failure comes first, from
+ * the file and the code it quotes to its `(fail)` line, and the rest after them.
+ */
+export function failedTestsFirst(lines: readonly string[]): string[] {
+  const failures: string[] = [];
+  const used = new Set<number>();
+  let file = -1;
+  let quote = -1;
+  for (const [index, line] of lines.entries()) {
+    if (/^\S+\.test\.tsx?:/.test(line)) {
+      file = index;
+      quote = -1;
+    } else if (/^\s*\d+ \| /.test(line)) {
+      if (quote < 0 || !/^\s*\d+ \| /.test(lines[index - 1] ?? '')) quote = index;
+    } else if (line.startsWith('(pass)')) {
+      quote = -1;
+    } else if (line.startsWith('(fail)')) {
+      // A timeout quotes no code: the line itself says it.
+      const from = quote < 0 ? index : quote;
+      if (file >= 0 && !used.has(file)) {
+        failures.push(lines[file] ?? '');
+        used.add(file);
+      }
+      // A long difference is cut in the middle: how it starts and which test it was both matter.
+      const block = lines.slice(from, index);
+      failures.push(...block.slice(0, 30), ...(block.length > 30 ? ['...'] : []), line);
+      for (let i = from; i <= index; i++) used.add(i);
+      quote = -1;
+    }
+  }
+  return failures.length === 0 ? [...lines] : [...failures, ...lines.filter((_, index) => !used.has(index))];
 }
 
 /** Keeps the first `limit` lines and says how many were left out. */

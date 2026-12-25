@@ -22,6 +22,7 @@ desktop/artifacts/
 .screenshots/
 .logs/
 .reports/
+.profiles/
 
 # Worktrees that agent tools create for parallel work
 .claude/worktrees/

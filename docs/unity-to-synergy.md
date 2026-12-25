@@ -187,6 +187,8 @@ Iterate children with `for (const child of transform)`.
 | Input Manager settings | `Input.defineAxis(...)`, `Input.defineButton(...)` |
 | `Screen.width`, `Screen.height` | same (CSS pixels) |
 | `Debug.Log`, `LogWarning`, `LogError`, `LogException`, `Assert`, `DrawLine`, `DrawRay` | `Debug.log`, `logWarning`, `logError`, `logException`, `assert`, `drawLine`, `drawRay`. Unity's `context` argument goes last: `Debug.log('stuck', this.gameObject)`. `drawLine(start, end, color, duration, depthTest)` as in Unity, drawn in development builds only |
+| `Profiler.BeginSample` / `EndSample`, `ProfilerMarker.Auto()`, `ProfilerCounterValue` | `Profiler.beginSample` / `endSample`, `Profiler.sample(name, () => ...)`, `Profiler.count(name, amount)`. The Profiler window is `bun run profile` and a tab of the editor ([profiling.md](profiling.md)) |
+| The Game view's Statistics | `Debug.statistics()`, `bun run screenshot --stats` |
 | `Debug.Break()`, `Debug.isDebugBuild` | same in camelCase; `break()` pauses the editor and does nothing without one |
 | `Application.logMessageReceived`, `LogType`, `Application.isEditor` | same |
 | `OnDrawGizmos`, `OnDrawGizmosSelected`, `Gizmos.DrawWireSphere` and the rest | same in camelCase, drawn while the editor is open ([devtools.md](devtools.md)) |

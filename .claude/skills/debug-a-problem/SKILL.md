@@ -6,8 +6,9 @@ description: >
   the HUD does not update, a test hangs or fails for no visible reason, or two players
   see different things. Use when the cause is not known yet, before changing code to try
   things, and when an error message from the engine needs reading. Not for confirming
-  that a finished change works (use `verify-changes`), or for making a working thing feel
-  better (use `game-feel`).
+  that a finished change works (use `verify-changes`), for something that works but is slow
+  or stutters (use `profile-performance`), or for making a working thing feel better (use
+  `game-feel`).
 ---
 
 # Debugging a problem

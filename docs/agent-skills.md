@@ -25,6 +25,7 @@ Project skills:
 | `netcode` | networked objects, `NetworkVariable`s, RPCs, ownership, hosting and joining |
 | `port-from-unity` | translating Unity C# or a Unity tutorial into this engine |
 | `debug-a-problem` | something is broken and the cause is not known yet |
+| `profile-performance` | the game is slow or stutters, or something is to be optimised |
 | `verify-changes` | checking a change: the automatic checks, headless tests, screenshots |
 | `extend-engine` | adding a component, an API or a guard to `packages/engine` |
 | `ship-it` | deploying a Cloudflare preview or packaging the desktop app |

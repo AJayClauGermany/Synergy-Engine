@@ -75,6 +75,17 @@ export const EDITOR_STYLE = `
 .synergy-editor .ed-console { grid-area: console; }
 .synergy-editor .ed-console .ed-tabs button { min-height: 0; height: 18px; margin: 3px 0 0 4px; padding: 0 6px; }
 .synergy-editor .ed-console .ed-tabs input { min-height: 0; height: 18px; margin: 3px 4px 0; width: 160px; }
+.synergy-editor .ed-console .ed-tabs button.ed-tab { height: 24px; margin: 0; padding: 0 10px; border: 0; border-right: 1px solid var(--ed-bg); border-radius: 0; background: var(--ed-panel); }
+.synergy-editor .ed-console .ed-tabs button.ed-tab.ed-behind { background: transparent; color: var(--ed-dim); }
+.synergy-editor .ed-profiler-body { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); flex: 1; min-height: 0; }
+.synergy-editor .ed-chart { position: relative; border-right: 1px solid var(--ed-bg); padding: 6px; min-height: 0; }
+.synergy-editor .ed-chart canvas { display: block; width: 100%; height: 100%; cursor: pointer; }
+.synergy-editor .ed-chart-tip { position: absolute; left: 10px; bottom: 10px; padding: 2px 6px; background: rgba(20, 20, 20, 0.9); border-radius: 3px; pointer-events: none; }
+.synergy-editor .ed-samples { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.synergy-editor .ed-samples th { position: sticky; top: 0; background: var(--ed-row); font-weight: 600; }
+.synergy-editor .ed-samples th, .synergy-editor .ed-samples td { padding: 1px 8px; text-align: right; white-space: nowrap; }
+.synergy-editor .ed-samples :is(th, td):first-child { text-align: left; width: 100%; }
+.synergy-editor .ed-samples tbody tr:hover { background: var(--ed-hover); }
 .synergy-editor .ed-console-body { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .synergy-editor .ed-entries { flex: 1; overflow: auto; min-height: 0; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; }
 .synergy-editor .ed-entry { display: flex; gap: 6px; padding: 2px 6px; border-bottom: 1px solid var(--ed-line); cursor: default; }

@@ -8,7 +8,7 @@
  *   bun run report --url http://localhost:3001
  *
  * The report holds summary.md (read it first), screenshot.png (the game view), log.txt,
- * hierarchy.txt and hud.txt. Without an open page it says so and exits with code 1;
+ * hierarchy.txt, hud.txt and performance.md. Without an open page it says so and exits with code 1;
  * `bun run screenshot` starts its own browser instead (docs/devtools.md).
  */
 import path from 'node:path';

@@ -3,6 +3,7 @@ import type { Component } from './Component';
 import type { Engine } from './Engine';
 import { UnityEvent } from './events';
 import { type GameObject, gameObjectOf, markSceneRoot } from './GameObject';
+import { Profiler } from './Profiler';
 import { currentEngine } from './runtime';
 
 export enum LoadSceneMode {
@@ -197,8 +198,9 @@ export class SceneState {
       // After an `await` another engine may be current; the scripts waking up here, and
       // the `sceneLoaded` listeners, must see this one.
       return this.engine.run(() => {
-        this.engine.lifecycle.wake(waiting);
+        Profiler.sample(`Load scene ${name}`, () => this.engine.lifecycle.wake(waiting));
         scene.isLoaded = true;
+        this.engine.profiler?.sceneLoaded();
         SceneManager.sceneLoaded.invoke(scene, mode);
         return scene;
       });
@@ -215,7 +217,7 @@ export class SceneState {
       const previous = this.building;
       this.building = scene;
       try {
-        return run();
+        return Profiler.sample(`Load scene ${name}`, run);
       } finally {
         this.building = previous;
       }
