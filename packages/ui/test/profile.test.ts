@@ -1,6 +1,8 @@
 import { afterEach, expect, test } from 'bun:test';
 import { Engine, Profiler } from '@synergy/engine';
 import { h, options, type VNode } from 'preact';
+// Installs hooks of its own around these. Loaded here, so that it does not depend on which test file ran before.
+import 'preact/hooks';
 import { profileRenders } from '../src/profile';
 
 let engine: Engine | null = null;
@@ -13,8 +15,10 @@ test('components that render are samples inside "HUD", nested as they are, even 
   const hooks = options as typeof options & { __r?: (vnode: VNode) => void };
   const Panel = () => null;
   const HealthBar = () => null;
-  const panel = h(Panel, null) as VNode;
-  const bar = h(HealthBar, null) as VNode;
+  // By the time Preact calls these hooks a vnode has its component (`__c`), which `preact/hooks` reads.
+  const mounted = (type: () => null): VNode => Object.assign(h(type, null) as VNode, { __c: {} });
+  const panel = mounted(Panel);
+  const bar = mounted(HealthBar);
   const render = async (work: () => void) => {
     options.debounceRendering?.(work);
     await Promise.resolve();
