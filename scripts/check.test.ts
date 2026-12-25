@@ -178,6 +178,25 @@ describe('the report', () => {
     expect(report).toContain('FAILED  project   1.2s  1 problem');
   });
 
+  test('a failed test comes before what passing tests logged, which can be thousands of lines', () => {
+    const output = [
+      'bun test v1.5.0',
+      'a.test.ts:',
+      ...Array.from({ length: 500 }, (_, index) => `  logged: ${index}`),
+      'b.test.ts:',
+      '1 | test("adds", () => {',
+      '2 |   expect(1 + 1).toBe(3);',
+      'error: expect(received).toBe(expected)',
+      '(fail) adds [0.10ms]',
+      ' 1 fail',
+    ].join('\n');
+    const report = renderReport([result('test', 'failed', output)], 1);
+    expect(report).toMatch(/FAILED: behaviour.*\n {2}b\.test\.ts:\n {2}1 \| test/);
+    expect(report).toContain('(fail) adds');
+    expect(report).toContain('logged: 0');
+    expect(report).toContain('more lines');
+  });
+
   test('output past the limit is counted, with the command that shows all of it', () => {
     const findings = Array.from({ length: 75 }, (_, index) => `a.ts:${index + 1}:1: error eslint(no-var): no`);
     const report = renderReport([result('lint', 'failed', findings.join('\n'))], 1);

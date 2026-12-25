@@ -191,8 +191,11 @@ describe('a report', () => {
     Profiler.enabled = true;
     engine.stepFrames(5);
     const { files } = await buildReport(engine, new LogCapture());
-    expect(files['summary.md']).toContain('- Performance, last 5 frames: The CPU keeps up');
-    expect(files['performance.md']).toContain('Unit.update');
-    expect((JSON.parse(files['profile.json'] ?? '') as ProfilerCapture).frames.length).toBe(5);
+    // Real times, so neither the verdict nor which samples are large enough to be listed is certain.
+    expect(files['summary.md']).toContain('- Performance, last 5 frames: ');
+    expect(files['performance.md']).toStartWith('## Result');
+    const capture = JSON.parse(files['profile.json'] ?? '') as ProfilerCapture;
+    expect(capture.frames.length).toBe(5);
+    expect(capture.samples.map(({ name }) => name)).toContain('Unit.update');
   });
 });
